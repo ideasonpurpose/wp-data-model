@@ -43,3 +43,13 @@ Four private data-model plugins depend on this library: one requires `^1.0`, thr
 - Keep changes minimal and consistent with surrounding code. Mention dead code or stale docs (e.g. the `README.md` label example, the `Rename` docblock); don't fix them unless asked.
 - Don't edit `vendor/`, `node_modules/`, or coverage output.
 - Don't commit, push, tag, or open a PR unless asked.
+
+## Choosing coding tools and models
+
+When handing work or reviews to another coding tool or model, prefer the coding tools installed on this machine over OpenRouter:
+
+- If Claude Code (`claude`) is installed, use it before OpenRouter Claude models.
+- If the Grok CLI (`grok`) is installed, use it before OpenRouter Grok models.
+- If OpenCode (`opencode`) offers a free variant of the requested model, use that free variant before OpenRouter.
+
+Use OpenRouter only when none of these is available for the requested model.
