@@ -2,52 +2,67 @@ name: Build and Publish
 
 on:
   push:
-    branches: ["*"]
-    tags: ["v*"]
+    branches: ["**"]
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+
+permissions:
+  contents: write
 
 env:
   S3_URI: s3://ideasonpurpose-wp-updates
-  AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-  AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-  AWS_DEFAULT_REGION: us-east-2
 
 jobs:
   build:
     name: Build, bundle and deploy to AWS
     # https://docs.github.com/en/actions/using-github-hosted-runners/about-github-hosted-runners#supported-runners-and-hardware-resources
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-26.04
 
     steps:
       # https://github.com/marketplace/actions/checkout
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # https://github.com/marketplace/actions/setup-php-action
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
 
       - name: Set up REPO and TAG environment vars
         run: |
-          echo "REPO=${GITHUB_REPOSITORY#*/}" >> $GITHUB_ENV
-          echo "TAG=${GITHUB_SHA:0:6}" >> $GITHUB_ENV
+          echo "REPO=${GITHUB_REPOSITORY#*/}" >> "$GITHUB_ENV"
+          echo "TAG=${GITHUB_SHA:0:6}" >> "$GITHUB_ENV"
 
       - name: This run was triggered by a version tag, reset the $TAG variable to the tag name
         if: startsWith(github.ref, 'refs/tags/v')
         run: |
-          echo  "TAG=${GITHUB_REF#refs/tags/v}" >> $GITHUB_ENV
+          echo "TAG=${GITHUB_REF#refs/tags/v}" >> "$GITHUB_ENV"
+
+      - name: Validate composer.json
+        run: composer validate
 
       - name: Install dependencies
-        run: composer install --prefer-dist --no-progress --no-suggest
+        run: composer install --prefer-dist --no-progress --no-interaction
 
       - name: Create Zip Archive
         run: |
           cd ../
-          rm -rf ${REPO}.zip
-          zip -r ${REPO}.zip ${REPO} -i ${REPO}/main.php ${REPO}/lib/\* ${REPO}/vendor/\*
+          rm -rf "${REPO}.zip"
+          zip -r "${REPO}.zip" "${REPO}" -i "${REPO}/main.php" "${REPO}/lib/*" "${REPO}/vendor/*"
+
+      # https://github.com/actions/setup-node
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
 
       - name: Render README to HTML
         run: |
-          npx marked -o assets/about.html README.md
-          npx marked -o assets/changelog.html CHANGELOG.md
+          npx --yes marked@18.4.2 -o assets/about.html README.md
+          npx --yes marked@18.4.2 -o assets/changelog.html CHANGELOG.md
 
       - name: Store Artifact
-        # https://github.com/marketplace/actions/upload-a-build-artifact#v4---whats-new
-        uses: actions/upload-artifact@v4
+        # https://github.com/actions/upload-artifact
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ env.REPO }}
           path: |
@@ -57,14 +72,22 @@ jobs:
           retention-days: 3
 
       - name: Create GitHub release
-        if: ${{ contains(github.ref, 'refs/tags/') }}
+        if: startsWith(github.ref, 'refs/tags/v')
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create v${TAG} ../${REPO}.zip
+          gh release create "${GITHUB_REF_NAME}" "../${REPO}.zip"
 
       - name: Send artifacts to S3
-        if: ${{ contains(github.ref, 'refs/tags/') && env.AWS_ACCESS_KEY_ID }}
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: us-east-2
         run: |
-          aws s3 sync assets $S3_URI/${REPO}
-          aws s3 cp ../${REPO}.zip ${S3_URI}/${REPO}/${REPO}_${TAG}.zip
+          if [ -z "${AWS_ACCESS_KEY_ID}" ] || [ -z "${AWS_SECRET_ACCESS_KEY}" ]; then
+            echo "AWS credentials not configured, skipping S3 upload"
+            exit 0
+          fi
+          aws s3 sync assets "${S3_URI}/${REPO}"
+          aws s3 cp "../${REPO}.zip" "${S3_URI}/${REPO}/${REPO}_${TAG}.zip"
