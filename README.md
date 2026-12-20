@@ -1,6 +1,6 @@
 # wp-data-model
 
-#### Version 1.0.0
+#### Version 1.0.1
 
 Base package for building data model plugins for WordPress sites at [Ideas On Purpose](https://www.ideasonpurpose.com).
 
