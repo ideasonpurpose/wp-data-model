@@ -4,29 +4,33 @@ on:
   push:
     branches: [main, master]
 
+permissions:
+  contents: read
+  id-token: write
+
 jobs:
   test:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
 
     steps:
       # https://github.com/marketplace/actions/checkout
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - name: Global install PHPUnit & update $PATH
-        run: |
-          composer global require phpunit/phpunit --prefer-dist
-          echo "$HOME/.composer/vendor/bin" >> $GITHUB_PATH
+      # https://github.com/marketplace/actions/setup-php-action
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
 
       - name: Validate composer.json and composer.lock
         run: composer validate
 
       - name: Install dependencies
-        run: composer install --prefer-dist --no-progress --no-suggest
+        run: composer install --prefer-dist --no-progress --no-interaction
 
       - name: Run test suite
         env:
           XDEBUG_MODE: coverage
-        run: phpunit
+        run: vendor/bin/phpunit
 
       # The Coveralls repo token is found on the project's Settings page
       # https://github.com/php-coveralls/php-coveralls
@@ -35,7 +39,7 @@ jobs:
           COVERALLS_REPO_TOKEN: ${{ secrets.COVERALLS_TOKEN }}
           COVERALLS_RUN_LOCALLY: yes
         run: |
-          composer require 'php-coveralls/php-coveralls:2.7.0'
+          composer require 'php-coveralls/php-coveralls:2.9.1'
           vendor/bin/php-coveralls \
             --coverage_clover ./coverage.xml \
             --json_path ./coveralls-upload.json \
@@ -43,21 +47,14 @@ jobs:
 
       # https://github.com/codecov/codecov-action
       - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@v5
+        uses: codecov/codecov-action@v7
         with:
           fail_ci_if_error: false
           files: ./coverage.xml
           verbose: true
 
-      # The Code Climate Test Coverage Reporter ID can be found by visiting the project's
-      # Repo Settings pane, click Test Coverage in the left sidebar. Find the ID in the
-      # second section.
-      # https://github.com/paambaati/codeclimate-action
-      - name: Code Climate coverage
-        uses: paambaati/codeclimate-action@v9.0
-        env:
-          CC_TEST_REPORTER_ID: ${{ secrets.CC_TEST_REPORTER_ID }}
+      # https://github.com/qltysh/qlty-action
+      - uses: qltysh/qlty-action/coverage@v2
         with:
-          debug: true
-          coverageLocations: |
-            coverage.xml:clover
+          oidc: true
+          files: coverage.xml

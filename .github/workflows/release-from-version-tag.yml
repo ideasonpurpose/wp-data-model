@@ -2,41 +2,40 @@ name: Create Release from Version Tags
 
 on:
   push:
-    branches: [main, master]
-    tags: ["v*"]
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+
+permissions:
+  contents: write
 
 jobs:
   build:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     name: Build Release
 
     steps:
       # https://github.com/marketplace/actions/checkout
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - name: Set up REPO and TAG environment vars
-        run: |
-          echo "REPO=${GITHUB_REPOSITORY#*/}" >> $GITHUB_ENV
-          echo "TAG=${GITHUB_SHA:0:6}" >> $GITHUB_ENV
-
-      - name: This run was triggered by a version tag, reset the $TAG variable to the tag name
-        if: startsWith(github.ref, 'refs/tags/v')
-        run: |
-          echo "TAG=${GITHUB_REF#refs/tags/v}" >> $GITHUB_ENV
+      # https://github.com/marketplace/actions/setup-php-action
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
 
       - name: Validate composer.json and composer.lock
         run: composer validate
 
+      # Release zips include vendor/, keep this step
       - name: Install PHP dependencies
-        run: composer install --prefer-dist --no-progress --no-suggest
+        run: composer install --prefer-dist --no-progress
 
-      - name: Create Zip archive with `composer archive`
+      - name: Create Zip archive
+        id: create-zip-archive
         run: |
-          composer archive -f zip --dir=../ --file=${REPO}
+          composer archive -f zip --dir=../ --file="${{ github.event.repository.name }}"
+          echo "zip_path=../${{ github.event.repository.name }}.zip" >> "$GITHUB_OUTPUT"
 
       - name: Create GitHub release
-        if: ${{ contains(github.ref, 'refs/tags/') }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create v${TAG} ../${REPO}.zip
+          gh release create "${{ github.ref_name }}" "${{ steps.create-zip-archive.outputs.zip_path }}"
