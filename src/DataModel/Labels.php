@@ -11,6 +11,12 @@ class Labels
      *
      * NOTE: Overrides has been removed, if a label needs ot be overridden, just do it after
      * creating the object.
+     *
+     * @param string $singular
+     * @param string $plural
+     * @param bool|string $is_post
+     * @param bool $is_hierarchical
+     * @return \stdClass
      */
     public static function labels($singular, $plural, $is_post, $is_hierarchical = true)
     {
@@ -52,15 +58,15 @@ class Labels
      *
      * Note: strtolower and ucwords have no effect on Japanese text
      *
-     * Note: WordPress is inconsistent about whether the labels property of the
-     * register_taxonomy and register_post_type functions should be an object
-     * or an array. But the value always gets cast to an array anyway, so just
-     * send an array.
+     * Note: WordPress accepts either an object or an array for the `labels`
+     * arg of register_post_type()/register_taxonomy() and casts it to an
+     * array internally. This returns a \stdClass.
      * @link https://github.com/WordPress/wordpress-develop/blob/8711aa5ab60e35d78dab73e316674b59b90246da/src/wp-includes/taxonomy.php#L707
      *
-     * @param array $labelBase
-     * @param mixed $labels
-     * @return array
+     * @param string $_singular
+     * @param string $_plural
+     * @param object|array $_labels
+     * @return \stdClass
      */
     public static function updateLabels($_singular, $_plural, $_labels)
     {
@@ -112,6 +118,11 @@ class Labels
      * Return a set of Post_type Labels
      * Defaults to Page-like hierarchical labels.
      * Set $hierarchical = false to create post-like labels.
+     *
+     * @param string $singular
+     * @param string $plural
+     * @param bool $hierarchical
+     * @return \stdClass
      */
     public static function post_type($singular, $plural, $hierarchical = true)
     {
@@ -122,6 +133,11 @@ class Labels
      * Return a set of Taxonomy Labels
      * Defaults to Category-like hierarchical labels.
      * Set $hierarchical = false to create tag-like labels.
+     *
+     * @param string $singular
+     * @param string $plural
+     * @param bool $hierarchical
+     * @return \stdClass
      */
     public static function taxonomy($singular, $plural, $hierarchical = true)
     {

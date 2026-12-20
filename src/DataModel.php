@@ -116,10 +116,10 @@ abstract class DataModel
      * A copy of updateLabels which requires a singular and plural label definition
      * so we can remove the inflector dependency.
      *
-     * TODO: Unused?
-     * @param array $labelBase
-     * @param mixed $labels
-     * @return void
+     * @param string $singular
+     * @param string $plural
+     * @param object|array $labels
+     * @return \stdClass
      */
     #[\Deprecated(message: 'use WP\DataModel\Labels::updateLabels instead', since: '1.0.0')]
     public static function updateLabelsDirect($singular, $plural, $labels)
@@ -137,7 +137,7 @@ abstract class DataModel
      * @param string $labelBase
      * @param mixed $labels
      * @param bool $inflect
-     * @return array
+     * @return \stdClass
      */
     #[\Deprecated(message: 'use WP\DataModel\Labels::updateLabels instead', since: '1.0.0')]
     public static function updateLabels($labelBase, $labels, $inflect = true)
